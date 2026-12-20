@@ -15,7 +15,7 @@
 const $=x=>document.getElementById(x);let db;try{db=JSON.parse(localStorage.emvios||'null')}catch{}db=db||{customers:[],purchases:[],payments:[],settings:{rate:36.7,air:7,sea:2.5}};
 const save=()=>{localStorage.emvios=JSON.stringify(db);render()},fmt=n=>(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),money=(n,r)=>`<b>$${fmt(n)}<small>C$${fmt(n*(r||db.settings.rate))}</small></b>`,cust=id=>db.customers.find(c=>c.id===id)||{name:'Cliente'};
 const total=p=>p.products.reduce((s,x)=>s+x.price+x.ship,0),paid=p=>p.products.reduce((s,x)=>s+x.paid,0),bal=p=>Math.max(0,total(p)-paid(p)),status=p=>bal(p)<.005?'Cancelado':paid(p)>0?'Abonado':'Pendiente',statusClass=p=>status(p)==='Cancelado'?'account-paid':status(p)==='Abonado'?'account-partial':'account-pending';
-function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));render()}
+function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));$('nav').classList.toggle('hidden',v==='inicio');render()}
 $('nav').onclick=e=>{let b=e.target.closest('[data-v]');if(b)show(b.dataset.v)};document.onclick=e=>{let b=e.target.closest('[data-go]');if(b)show(b.dataset.go)};
 window.editCustomer=id=>{let c=db.customers.find(c=>c.id===id);if(!c)return;let name=prompt('Nuevo nombre del cliente',c.name);if(name===null)return;name=name.trim();if(!name)return alert('El nombre no puede quedar vacío.');c.name=name;save();alert('Nombre del cliente actualizado.')};
 window.deleteCustomer=id=>{let c=db.customers.find(c=>c.id===id);if(!c)return;if(!confirm(`¿Eliminar a ${c.name}? También se eliminarán sus compras, facturas y abonos. Esta acción no se puede deshacer.`))return;db.customers=db.customers.filter(x=>x.id!==id);db.purchases=db.purchases.filter(p=>p.customerId!==id);db.payments=db.payments.filter(a=>a.customerId!==id);save();alert('Cliente e historial eliminado.')};
@@ -38,5 +38,5 @@ $('rate').value=db.settings.rate;$('air').value=db.settings.air;$('sea').value=d
 $('saves').onclick=()=>{db.settings={rate:+$('rate').value||db.settings.rate,air:+$('air').value||7,sea:+$('sea').value||2.5,extraEarnings:+db.settings.extraEarnings||0};save();alert('Configuración guardada')};
 $('export').onclick=()=>{let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.href=u;a.download='emvios-respaldo.json';a.click();URL.revokeObjectURL(u)};
 $('import').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!d.customers||!d.purchases)throw 0;db=d;save();alert('Respaldo importado')}catch{alert('Respaldo no válido')}};
-$('paydate').value=new Date().toISOString().slice(0,10);render();
+$('paydate').value=new Date().toISOString().slice(0,10);show('inicio');
 </script></body></html>
