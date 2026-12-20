@@ -78,43 +78,43 @@ function makeInvoicePDF(pid){
  const p=db.purchases.find(z=>z.id===pid); if(!p) throw new Error('No se encontró la factura.');
  if(!window.jspdf?.jsPDF) throw new Error('No se pudo cargar el generador PDF. Revisa tu conexión e inténtalo de nuevo.');
  const {jsPDF}=window.jspdf, c=cust(p.customerId);
- const gold=[184,145,65], black=[25,25,25], gray=[100,100,100];
+ const black=[25,25,25], gray=[100,100,100];
  const title=bal(p)<.005?'FACTURA':'FACTURA Y ESTADO DE CUENTA';
- // Recibo térmico compacto de 80 mm; altura calculada según productos y abonos.
- let rows=13;
- p.products.forEach(x=>{rows+=5+(x.payments?.length||0)*1.5;});
- const height=Math.max(115,Math.min(280,rows*5+30));
+ // Recibo térmico compacto, con altura ajustada al contenido.
+ let rows=18;
+ p.products.forEach(x=>{rows+=5+(x.payments?.length||0)*1.2;});
+ const height=Math.max(105,Math.min(280,rows*4+24));
  const doc=new jsPDF({unit:'mm',format:[80,height]});
  const left=5, right=75, width=70; let y=7;
  const line=(txt,opts={})=>{
    const size=opts.size||8; doc.setFont('helvetica',opts.bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...(opts.color||black));
-   const lines=doc.splitTextToSize(String(txt),width); const step=opts.step||3.8;
+   const lines=doc.splitTextToSize(String(txt),width); const step=opts.step||3.5;
    lines.forEach(t=>{doc.text(t,left,y);y+=step;});
-   y+=opts.after===undefined?1:opts.after;
+   y+=opts.after===undefined?0.6:opts.after;
  };
- const rule=()=>{doc.setDrawColor(190,190,190);doc.setLineWidth(.2);doc.line(left,y,right,y);y+=3;};
- doc.setFillColor(8,8,8);doc.rect(0,0,80,22,'F');
- doc.addImage(EMVIOS_LOGO_PNG,'PNG',17,2,46,18);
- y=27; doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...black);doc.text(title,40,y,{align:'center'});y+=5;
- doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...gray);doc.text('COMPRAS INTERNACIONALES',40,y,{align:'center'});y+=5;
- rule();line('Fecha: '+p.date,{size:8});line('Cliente: '+(c.name||''),{size:8});if(c.phone)line('Teléfono: '+c.phone,{size:8});rule();
- line('DETALLE DE COMPRA',{bold:true,size:8,after:2});
+ const pair=(label,value,opts={})=>{
+   const size=opts.size||7.5;doc.setFont('helvetica',opts.bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...(opts.color||black));
+   doc.text(String(label),left,y);doc.text(String(value),right,y,{align:'right'});y+=opts.step||3.7;
+ };
+ const rule=()=>{doc.setDrawColor(175,175,175);doc.setLineWidth(.2);doc.line(left,y,right,y);y+=2.4;};
+ doc.setFillColor(255,255,255);doc.rect(0,0,80,height,'F');
+ doc.addImage(EMVIOS_LOGO_PNG,'PNG',22,3,36,14);
+ y=20;doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...black);doc.text(title,40,y,{align:'center'});y+=4;
+ doc.setFont('helvetica','normal');doc.setFontSize(6.5);doc.setTextColor(...gray);doc.text('COMPRAS INTERNACIONALES',40,y,{align:'center'});y+=4;
+ rule();line('Cliente: '+(c.name||''),{size:7.5});line('Fecha: '+p.date,{size:7.5});rule();
+ line('DETALLE DE COMPRA',{bold:true,size:7.5,after:1});
  p.products.forEach((x,i)=>{
-   line((i+1)+'. '+x.name,{bold:true,size:8,after:1});
-   line('Precio del producto: $'+fmt(x.price)+' USD',{size:7.5,after:0.5});
-   if(x.weight){line('Peso: '+fmt(x.weight)+' lb',{size:7.5,after:0.5});line('Valor del envío: $'+fmt(x.ship)+' USD',{size:7.5,after:0.5});}
-   else line('Peso: Pendiente',{size:7.5,color:gray,after:0.5});
-   line('Subtotal: $'+fmt(x.price+x.ship)+' USD',{bold:true,size:7.5,after:1});
-   if(x.payments?.length){line('Abonos:',{bold:true,size:7,after:0});x.payments.forEach(a=>line(a.date+' · '+(a.method||'')+' · $'+fmt(a.amount),{size:6.8,color:gray,after:0}));}
-   else line('Abonos: Sin abonos',{size:6.8,color:gray,after:0});
-   line('Saldo producto: $'+fmt(x.price+x.ship-x.paid)+' USD',{bold:true,size:7.2,after:2});rule();
+   line('Producto: '+(x.name||''),{bold:true,size:7.5,after:0.7});
+   pair('Precio del producto','$'+fmt(x.price),{size:7.3});
+   if(x.weight>0) pair('Peso: '+fmt(x.weight)+' lb','$'+fmt(x.ship),{size:7.3});
+   else pair('Peso: Pendiente','$'+fmt(x.ship||0),{size:7.3,color:gray});
+   y+=0.8;
  });
- line('TOTAL: $'+fmt(total(p))+' USD',{bold:true,size:9,after:1});
- line('PAGADO: $'+fmt(paid(p))+' USD',{bold:true,size:8,after:1});
- line('SALDO: $'+fmt(bal(p))+' USD',{bold:true,size:9,color:bal(p)>.005?[160,55,45]:[35,120,70],after:1});
- line('Equivalente en córdobas (tasa C$'+fmt(p.rate)+')',{size:6.5,color:gray,after:0.5});
- line('Total: C$'+fmt(total(p)*p.rate)+' · Pagado: C$'+fmt(paid(p)*p.rate)+' · Saldo: C$'+fmt(bal(p)*p.rate),{size:6.5,after:3});
- doc.setFont('helvetica','normal');doc.setFontSize(6.5);doc.setTextColor(...gray);doc.text('Gracias por su compra',40,y,{align:'center'});
+ rule();pair('TOTAL','$'+fmt(total(p)),{bold:true,size:9,step:4.5});
+ pair('Abonado','$'+fmt(paid(p)),{size:7.5});
+ pair('Saldo pendiente','$'+fmt(bal(p)),{bold:true,size:8,step:4.2});
+ y+=1;rule();
+ doc.setFont('helvetica','normal');doc.setFontSize(6.5);doc.setTextColor(...gray);doc.text('¡Gracias por su compra!',40,y,{align:'center'});
  return {doc,p,c,title};
 }
 function invoiceFile(pid){const {doc,p,c}=makeInvoicePDF(pid);const blob=doc.output('blob');const safe=(c.name||'cliente').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'');return new File([blob],`EMVIOS-${safe||'cliente'}-${p.date}.pdf`,{type:'application/pdf'});}
