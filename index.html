@@ -80,18 +80,19 @@ function makeInvoicePDF(pid){
  const {jsPDF}=window.jspdf, c=cust(p.customerId);
  const rate=+(p.rate||p.exchangeRate||db.settings.rate)||37.14;
  const black=[28,28,28], gray=[105,105,105], ruleColor=[170,170,170];
- const productHeights=p.products.reduce((n,x)=>n+34+(String(x.name||'').length>28?4:0),0);
- const height=Math.max(142,Math.min(420,productHeights+126));
+ const hasPayment=paid(p)>0.0001;
+ const productHeights=p.products.reduce((n,x)=>n+18+(String(x.name||'').length>28?5:0),0);
+ const height=Math.max(125,Math.min(360,productHeights+(hasPayment?126:106)));
  const doc=new jsPDF({unit:'mm',format:[80,height]});
  const left=6.5, right=73.5, width=67; let y=9;
  const rule=()=>{doc.setDrawColor(...ruleColor);doc.setLineWidth(.22);doc.line(left,y,right,y);y+=4.5;};
  const text=(value,x,yy,size=9,bold=false,color=black,align)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);doc.text(String(value),x,yy,align?{align}:undefined);};
- const pair=(label,value,opts={})=>{
-   const size=opts.size||9, amount=+value||0;
+ const moneyPair=(label,amount,opts={})=>{
+   const size=opts.size||9, val=Number(amount)||0;
    text(label,left,y,size,!!opts.bold,opts.color||black);
-   text('$'+fmt(amount),right,y,size,!!opts.bold,opts.color||black,'right');
-   y+=4.1;
-   text('C$'+fmt(amount*rate),right,y,opts.secondarySize||7.8,true,gray,'right');
+   text('$'+fmt(val),right,y,size,!!opts.bold,opts.color||black,'right');
+   y+=4.2;
+   text('C$'+fmt(val*rate),right,y,opts.secondarySize||7.8,true,gray,'right');
    y+=opts.step||7.4;
  };
  text('EMVIOS',40,y,23,true,black,'center'); y+=5.2;
@@ -103,18 +104,18 @@ function makeInvoicePDF(pid){
  rule();
  text('DETALLE DE COMPRA',left,y,10,true); y+=7;
  p.products.forEach(x=>{
-   const nameLines=doc.splitTextToSize('Producto: '+(x.name||''),width);
+   const lines=doc.splitTextToSize('Producto: '+(x.name||''),width);
    doc.setFont('helvetica','normal');doc.setFontSize(9.2);doc.setTextColor(...black);
-   nameLines.forEach(line=>{doc.text(line,left,y);y+=5.4;});
-   pair('Precio del producto',x.price,{size:9.2,step:7.4});
-   if(x.weight>0) pair('Peso: '+fmt(x.weight)+' lb',x.ship,{size:9.2,step:7.4});
+   lines.forEach(line=>{doc.text(line,left,y);y+=5.4;});
+   moneyPair('Precio del producto',x.price,{size:9.2});
+   if(x.weight>0) moneyPair('Peso: '+fmt(x.weight)+' lb',x.ship,{size:9.2});
    else {text('Envío pendiente',left,y,9.2,false,gray);y+=6.1;}
    y+=1.2;
  });
  rule();
- y+=1.3;pair('TOTAL',total(p),{size:14,bold:true,secondarySize:8.2,step:8.5});
- y+=.8;pair('Abonado',paid(p),{size:9.5,color:[90,90,90],step:7.4});
- pair('Saldo pendiente',bal(p),{size:9.5,color:[55,55,55],step:7.5});
+ if(hasPayment){ y+=1.2; moneyPair('Abonado',paid(p),{size:9.5,color:[90,90,90],step:8}); }
+ y+=1;
+ moneyPair('TOTAL',bal(p),{size:14,bold:true,secondarySize:8.2,step:8});
  y+=1.5;rule();
  text('¡Gracias por su compra!',40,y+1,9,false,[95,95,95],'center');
  return {doc,p,c,title:bal(p)<.005?'FACTURA':'FACTURA Y ESTADO DE CUENTA'};
